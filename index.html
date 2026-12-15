@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nimar – Indore Live Bus & Ticket</title>
-  <link rel="stylesheet" href="https://unpkg.com" />
-  <script src="https://unpkg.com"></script>
   <style>
     body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #222; }
     header { background: #1a73e8; color: white; padding: 14px; text-align: center; font-weight: bold; font-size: 18px; }
@@ -14,7 +12,7 @@
     .tab.active { border-bottom-color: #1a73e8; color: #1a73e8; }
     .section { display: none; padding: 15px; max-width: 600px; margin: auto; }
     .section.active { display: block; }
-    #map { height: 280px; width: 100%; border-radius: 10px; margin-bottom: 12px; border: 1px solid #ccc; }
+    #map { height: 280px; width: 100%; border-radius: 10px; margin-bottom: 12px; border: 1px solid #ccc; z-index: 1; }
     .card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); margin-bottom: 15px; }
     input, select, button { width: 100%; padding: 10px; margin-top: 8px; margin-bottom: 12px; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; font-size: 15px; }
     button { background: #1a73e8; color: white; border: none; font-weight: bold; cursor: pointer; }
@@ -28,9 +26,9 @@
 <header>🚌 Nimar Village ↔ Indore Express</header>
 
 <div class="tabs">
-  <div class="tab active" onclick="switchTab('passenger', event)">Passenger</div>
-  <div class="tab" onclick="switchTab('driver', event)">Driver GPS</div>
-  <div class="tab" onclick="switchTab('owner', event)">Owner List</div>
+  <div class="tab active" id="tab-passenger" onclick="switchTab('passenger')">Passenger</div>
+  <div class="tab" id="tab-driver" onclick="switchTab('driver')">Driver GPS</div>
+  <div class="tab" id="tab-owner" onclick="switchTab('owner')">Owner List</div>
 </div>
 
 <!-- 1. PASSENGER VIEW -->
@@ -84,118 +82,129 @@
   </div>
 </div>
 
-<script type="module">
-  import { initializeApp } from "https://gstatic.com";
-  import { getDatabase, ref, set, push, onValue } from "https://gstatic.com";
+<script>
+  let mapInstance = null;
 
-  const proj = "nimar-indore-bus";
-  const firebaseConfig = {
-    apiKey: "AIzaSyCRc2qLTVrfDYlBGP13rZ6GgHumFjxUw04",
-    authDomain: proj + ".firebaseapp.com",
-    databaseURL: "https://" + proj + "-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: proj,
-    storageBucket: proj + ".firebasestorage.app",
-    messagingSenderId: "992113722096",
-    appId: "1:992113722096:web:f6a64db2c891a50b203035",
-    measurementId: "G-G5T297PN1E"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const db = getDatabase(app);
-
-  const map = L.map('map').setView([22.63, 75.80], 12);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
-  }).addTo(map);
-  const busMarker = L.marker([22.63, 75.80]).addTo(map).bindPopup("Bus Location");
-
-  onValue(ref(db, 'bus_location'), (snapshot) => {
-    const data = snapshot.val();
-    if (data && data.lat && data.lng) {
-      busMarker.setLatLng([data.lat, data.lng]);
-      map.panTo([data.lat, data.lng]);
-      document.getElementById('busStatus').innerText = data.status || "Live";
-      document.getElementById('lastUpdated').innerText = "Last updated: " + new Date(data.timestamp).toLocaleTimeString();
-    }
-  });
-
-  let watchId = null;
-  window.startTracking = function() {
-    if (!navigator.geolocation) return alert("GPS not supported on this phone.");
-    document.getElementById('startGpsBtn').style.display = 'none';
-    document.getElementById('stopGpsBtn').style.display = 'block';
-    const statusText = document.getElementById('driverTripSelect').value;
-
-    watchId = navigator.geolocation.watchPosition((pos) => {
-      const lat = pos.coords.latitude;
-      const lng = pos.coords.longitude;
-      set(ref(db, 'bus_location'), {
-        lat: lat,
-        lng: lng,
-        status: statusText,
-        timestamp: Date.now()
-      });
-      document.getElementById('driverLog').innerText = `Broadcasting: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-    }, (err) => {
-      alert("Please enable Location/GPS permission in Chrome.");
-    }, { enableHighAccuracy: true, maximumAge: 5000 });
-  };
-
-  window.stopTracking = function() {
-    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-    set(ref(db, 'bus_location/status'), "Off Duty (Parked)");
-    document.getElementById('startGpsBtn').style.display = 'block';
-    document.getElementById('stopGpsBtn').style.display = 'none';
-    document.getElementById('driverLog').innerText = "GPS stopped.";
-  };
-
-  window.bookTicket = function() {
-    const name = document.getElementById('pName').value.trim();
-    const phone = document.getElementById('pPhone').value.trim();
-    const date = document.getElementById('pDate').value;
-    const shift = document.getElementById('pShift').value;
-    const stop = document.getElementById('pStop').value.trim();
-    const seats = parseInt(document.getElementById('pSeats').value) || 1;
-
-    if (!name || !phone || !date || !stop) return alert("Please fill all details.");
-
-    const ticketId = "TKT-" + Math.floor(1000 + Math.random() * 9000);
-    const farePerSeat = 150;
-    const totalAmount = seats * farePerSeat;
-
-    push(ref(db, 'bookings'), {
-      ticketId, name, phone, date, shift, stop, seats, totalAmount, createdAt: Date.now()
-    });
-
-    const receipt = document.getElementById('ticketReceipt');
-    receipt.style.display = 'block';
-    receipt.innerHTML = `<strong>✅ Seat Reserved! ID: ${ticketId}</strong><br>${name} (${seats} seat) | ${shift}<br>Amount: ₹${totalAmount}`;
-
-    const upiUrl = `upi://pay?pa=owner@upi&pn=NimarBusService&am=${totalAmount}&cu=INR&tn=${ticketId}`;
-    window.location.href = upiUrl;
-  };
-
-  onValue(ref(db, 'bookings'), (snapshot) => {
-    const listDiv = document.getElementById('bookingList');
-    listDiv.innerHTML = "";
-    const data = snapshot.val();
-    if (!data) { listDiv.innerHTML = "No bookings yet."; return; }
-    Object.values(data).reverse().forEach(b => {
-      listDiv.innerHTML += `<div class="ticket-row">
-        <strong>${b.ticketId}</strong> - ${b.name} (${b.phone})<br>
-        📅 ${b.date} | 🕒 ${b.shift}<br>
-        📍 Stop: ${b.stop} | 💺 Seats: ${b.seats} (₹${b.totalAmount})
-      </div>`;
-    });
-  });
-
-  window.switchTab = function(tabName, e) {
+  // Tab switching works independently even before map/database load
+  function switchTab(tabName) {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    e.target.classList.add('active');
+    document.getElementById('tab-' + tabName).classList.add('active');
     document.getElementById(tabName).classList.add('active');
-    if (tabName === 'passenger') setTimeout(() => map.invalidateSize(), 200);
-  };
-</script>
-</body>
-</html>
+    if (tabName === 'passenger' && mapInstance) {
+      setTimeout(() => mapInstance.invalidateSize(), 200);
+    }
+  }
+
+  // Safely load Leaflet CSS & JS
+  const leafletCss = document.createElement('link');
+  leafletCss.rel = 'stylesheet';
+  leafletCss.href = 'https://' + 'https://unpkg.com';
+  document.head.appendChild(leafletCss);
+
+  const leafletJs = document.createElement('script');
+  leafletJs.src = 'https://' + 'https://unpkg.com';
+  leafletJs.onload = startApp;
+  document.head.appendChild(leafletJs);
+
+  async function startApp() {
+    const fbBase = 'https://' + 'https://gstatic.com';
+    const { initializeApp } = await import(fbBase + 'firebase-app.js');
+    const { getDatabase, ref, set, push, onValue } = await import(fbBase + 'firebase-database.js');
+
+    const proj = 'nimar-indore-bus';
+    const firebaseConfig = {
+      apiKey: 'AIzaSyCRc2qLTVrfDYlBGP13rZ6GgHumFjxUw04',
+      authDomain: proj + '.firebaseapp.com',
+      databaseURL: 'https://' + proj + '-default-rtdb.asia-southeast1.firebasedatabase.app',
+      projectId: proj,
+      storageBucket: proj + '.firebasestorage.app',
+      messagingSenderId: '992113722096',
+      appId: '1:992113722096:web:f6a64db2c891a50b203035',
+      measurementId: 'G-G5T297PN1E'
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    mapInstance = L.map('map').setView([22.63, 75.80], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(mapInstance);
+    const busMarker = L.marker([22.63, 75.80]).addTo(mapInstance).bindPopup('Bus Location');
+
+    onValue(ref(db, 'bus_location'), (snapshot) => {
+      const data = snapshot.val();
+      if (data && data.lat && data.lng) {
+        busMarker.setLatLng([data.lat, data.lng]);
+        mapInstance.panTo([data.lat, data.lng]);
+        document.getElementById('busStatus').innerText = data.status || 'Live';
+        document.getElementById('lastUpdated').innerText = 'Last updated: ' + new Date(data.timestamp).toLocaleTimeString();
+      }
+    });
+
+    let watchId = null;
+    window.startTracking = function() {
+      if (!navigator.geolocation) return alert('GPS not supported on this phone.');
+      document.getElementById('startGpsBtn').style.display = 'none';
+      document.getElementById('stopGpsBtn').style.display = 'block';
+      const statusText = document.getElementById('driverTripSelect').value;
+
+      watchId = navigator.geolocation.watchPosition((pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        set(ref(db, 'bus_location'), {
+          lat: lat,
+          lng: lng,
+          status: statusText,
+          timestamp: Date.now()
+        });
+        document.getElementById('driverLog').innerText = `Broadcasting: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      }, (err) => {
+        alert('Please enable Location/GPS permission in Chrome.');
+      }, { enableHighAccuracy: true, maximumAge: 5000 });
+    };
+
+    window.stopTracking = function() {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      set(ref(db, 'bus_location/status'), 'Off Duty (Parked)');
+      document.getElementById('startGpsBtn').style.display = 'block';
+      document.getElementById('stopGpsBtn').style.display = 'none';
+      document.getElementById('driverLog').innerText = 'GPS stopped.';
+    };
+
+    window.bookTicket = function() {
+      const name = document.getElementById('pName').value.trim();
+      const phone = document.getElementById('pPhone').value.trim();
+      const date = document.getElementById('pDate').value;
+      const shift = document.getElementById('pShift').value;
+      const stop = document.getElementById('pStop').value.trim();
+      const seats = parseInt(document.getElementById('pSeats').value) || 1;
+
+      if (!name || !phone || !date || !stop) return alert('Please fill all details.');
+
+      const ticketId = 'TKT-' + Math.floor(1000 + Math.random() * 9000);
+      const farePerSeat = 150;
+      const totalAmount = seats * farePerSeat;
+
+      push(ref(db, 'bookings'), {
+        ticketId, name, phone, date, shift, stop, seats, totalAmount, createdAt: Date.now()
+      });
+
+      const receipt = document.getElementById('ticketReceipt');
+      receipt.style.display = 'block';
+      receipt.innerHTML = `<strong>✅ Seat Reserved! ID: ${ticketId}</strong><br>${name} (${seats} seat) | ${shift}<br>Amount: ₹${totalAmount}`;
+
+      const upiUrl = `upi://pay?pa=owner@upi&pn=NimarBusService&am=${totalAmount}&cu=INR&tn=${ticketId}`;
+      window.location.href = upiUrl;
+    };
+
+    onValue(ref(db, 'bookings'), (snapshot) => {
+      const listDiv = document.getElementById('bookingList');
+      listDiv.innerHTML = '';
+      const data = snapshot.val();
+      if (!data) { listDiv.innerHTML = 'No bookings yet.'; return; }
+      Object.values(data).reverse().forEach(b => {
+        listDiv.innerHTML += `<div class="ticket-row">
+          <strong>${b.ticketId}</strong> - ${b.name} (${b.phone})<br>
+          📅 ${b.date} | 🕒 ${b.shift}<br>
