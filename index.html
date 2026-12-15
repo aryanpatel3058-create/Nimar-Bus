@@ -7,7 +7,8 @@
 <style>
 body{font-family:sans-serif;margin:0;background:#f4f6f8;color:#222}
 header{background:#1a73e8;color:#fff;padding:14px;text-align:center;font-weight:bold;font-size:18px}
-.tabs{display:flex;background:#fff;border-bottom:1px solid #ddd}
+.tabs{display:none;background:#fff;border-bottom:1px solid #ddd}
+.tabs.show{display:flex}
 .tab{flex:1;padding:12px;text-align:center;cursor:pointer;font-weight:bold;border-bottom:3px solid transparent}
 .tab.active{border-bottom-color:#1a73e8;color:#1a73e8}
 .sec{display:none;padding:15px;max-width:600px;margin:auto}
@@ -20,14 +21,17 @@ button.stop{background:#d93025}
 .badge{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:bold;background:#e8f0fe;color:#1a73e8}
 .row{border-bottom:1px solid #eee;padding:8px 0;font-size:14px;white-space:pre-line}
 #receipt{display:none;background:#e6f4ea;padding:12px;border-radius:8px;color:#137333;margin-top:10px;white-space:pre-line;font-weight:bold}
+.staff-footer{text-align:center;padding:15px;font-size:13px;color:#666}
+.staff-footer span{color:#1a73e8;cursor:pointer;text-decoration:underline;margin:0 8px}
 </style>
 </head>
 <body>
 <header>🚌 Nimar Village ↔ Indore Express</header>
-<div class="tabs">
-  <div class="tab active" id="t-p" onclick="tab('p')">Passenger</div>
-  <div class="tab" id="t-d" onclick="tab('d')">Driver GPS</div>
-  <div class="tab" id="t-o" onclick="tab('o')">Owner List</div>
+
+<div class="tabs" id="staffBar">
+  <div class="tab active" id="t-p" onclick="openTab('p')">Passenger</div>
+  <div class="tab" id="t-d" onclick="openTab('d')">Driver GPS</div>
+  <div class="tab" id="t-o" onclick="openTab('o')">Owner List</div>
 </div>
 
 <div id="p" class="sec active">
@@ -79,12 +83,38 @@ button.stop{background:#d93025}
   </div>
 </div>
 
+<div class="staff-footer">
+  <span onclick="unlock('d')">Driver Login</span> |
+  <span onclick="unlock('o')">Owner Login</span>
+</div>
+
 <script>
+var DRIVER_PIN = "1111";
+var OWNER_PIN = "2222";
+var unlocked = { p: true, d: false, o: false };
+
 var DB = atob("aHR0cHM6Ly9uaW1hci1pbmRvcmUtYnVzLWRlZmF1bHQtcnRkYi5hc2lhLXNvdXRoZWFzdDEuZmlyZWJhc2VkYXRhYmFzZS5hcHA=");
 var OSM = atob("aHR0cHM6Ly93d3cub3BlbnN0cmVldG1hcC5vcmcvZXhwb3J0L2VtYmVkLmh0bWw/YmJveD0=");
 var last = "", wid = null;
 
-function tab(x) {
+function unlock(role) {
+  if (unlocked[role]) {
+    document.getElementById('staffBar').classList.add('show');
+    openTab(role);
+    return;
+  }
+  var pin = prompt(role === 'd' ? "Enter 4-digit Driver PIN:" : "Enter 4-digit Owner PIN:");
+  if ((role === 'd' && pin === DRIVER_PIN) || (role === 'o' && pin === OWNER_PIN)) {
+    unlocked[role] = true;
+    document.getElementById('staffBar').classList.add('show');
+    openTab(role);
+  } else if (pin !== null) {
+    alert("Wrong PIN. Access denied.");
+  }
+}
+
+function openTab(x) {
+  if (!unlocked[x]) return unlock(x);
   document.querySelectorAll('.tab,.sec').forEach(function(e){ e.classList.remove('active'); });
   document.getElementById('t-'+x).classList.add('active');
   document.getElementById(x).classList.add('active');
