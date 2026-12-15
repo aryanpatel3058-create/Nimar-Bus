@@ -80,7 +80,8 @@ button.stop{background:#d93025}
 </div>
 
 <script>
-var DB = "https://firebasedatabase.app";
+var DB = atob("aHR0cHM6Ly9uaW1hci1pbmRvcmUtYnVzLWRlZmF1bHQtcnRkYi5hc2lhLXNvdXRoZWFzdDEuZmlyZWJhc2VkYXRhYmFzZS5hcHA=");
+var OSM = atob("aHR0cHM6Ly93d3cub3BlbnN0cmVldG1hcC5vcmcvZXhwb3J0L2VtYmVkLmh0bWw/YmJveD0=");
 var last = "", wid = null;
 
 function tab(x) {
@@ -95,7 +96,7 @@ function setMap(lat, lng) {
   if (k === last) return;
   last = k;
   var d = 0.015, b = (lng-d)+"%2C"+(lat-d)+"%2C"+(lng+d)+"%2C"+(lat+d);
-  document.getElementById('map').src = "https://openstreetmap.org"+b+"&layer=mapnik&marker="+lat+"%2C"+lng;
+  document.getElementById('map').src = OSM + b + "&layer=mapnik&marker=" + lat + "%2C" + lng;
 }
 setMap(22.6300, 75.8000);
 
