@@ -5,24 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Nimar – Indore Live Bus</title>
 <style>
-body{font-family:sans-serif;margin:0;background:#f4f6f8;color:#222}
-header{background:#1a73e8;color:#fff;padding:14px;text-align:center;font-weight:bold;font-size:18px}
+body{font-family:system-ui,sans-serif;margin:0;background:#f0f2f5;color:#222}
+header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:15px;text-align:center;font-weight:bold;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .tabs{display:none;background:#fff;border-bottom:1px solid #ddd}
 .tabs.show{display:flex}
 .tab{flex:1;padding:12px;text-align:center;cursor:pointer;font-weight:bold;border-bottom:3px solid transparent}
 .tab.active{border-bottom-color:#1a73e8;color:#1a73e8}
-.sec{display:none;padding:15px;max-width:600px;margin:auto}
+.sec{display:none;padding:14px;max-width:600px;margin:auto}
 .sec.active{display:block}
-.card{background:#fff;padding:15px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,.08);margin-bottom:15px}
-iframe{width:100%;height:250px;border:1px solid #ccc;border-radius:10px;margin:8px 0}
-input,select,button{width:100%;padding:10px;margin:6px 0 12px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;font-size:15px}
+.card{background:#fff;padding:15px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:15px}
+#map{width:100%;height:310px;border-radius:10px;margin:10px 0;border:1px solid #ccc;z-index:1;background:#e5e3df}
+input,select,button{width:100%;padding:11px;margin:6px 0 12px;border-radius:8px;border:1px solid #ccc;box-sizing:border-box;font-size:15px}
 button{background:#1a73e8;color:#fff;border:none;font-weight:bold;cursor:pointer}
 button.stop{background:#d93025}
+button.mini{width:auto;padding:5px 10px;margin:0;font-size:12px;background:#e8f0fe;color:#1a73e8}
 .badge{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:bold;background:#e8f0fe;color:#1a73e8}
 .row{border-bottom:1px solid #eee;padding:8px 0;font-size:14px;white-space:pre-line}
 #receipt{display:none;background:#e6f4ea;padding:12px;border-radius:8px;color:#137333;margin-top:10px;white-space:pre-line;font-weight:bold}
-.staff-footer{text-align:center;padding:15px;font-size:13px;color:#666}
-.staff-footer span{color:#1a73e8;cursor:pointer;text-decoration:underline;margin:0 8px}
+.foot{text-align:center;padding:15px;font-size:13px;color:#666}
+.foot span{color:#1a73e8;cursor:pointer;text-decoration:underline;margin:0 8px}
+.bus-pin{font-size:24px;line-height:32px;text-align:center;background:#fff;border:2px solid #1a73e8;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 </style>
 </head>
 <body>
@@ -40,8 +42,11 @@ button.stop{background:#d93025}
       <strong>Live Bus Location</strong>
       <span id="status" class="badge">Waiting for GPS...</span>
     </div>
-    <iframe id="map" src="about:blank"></iframe>
-    <small id="upd" style="color:#666">Last updated: --</small>
+    <div id="map"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <small id="upd" style="color:#666">Last updated: --</small>
+      <button class="mini" onclick="if(map)map.flyTo(curPos,15)">🎯 Center on Bus</button>
+    </div>
   </div>
   <div class="card">
     <strong>Book Your Seat</strong>
@@ -83,7 +88,7 @@ button.stop{background:#d93025}
   </div>
 </div>
 
-<div class="staff-footer">
+<div class="foot">
   <span onclick="unlock('d')">Driver Login</span> |
   <span onclick="unlock('o')">Owner Login</span>
 </div>
@@ -94,23 +99,35 @@ var OWNER_PIN = "2679";
 var unlocked = { p: true, d: false, o: false };
 
 var DB = atob("aHR0cHM6Ly9uaW1hci1pbmRvcmUtYnVzLWRlZmF1bHQtcnRkYi5hc2lhLXNvdXRoZWFzdDEuZmlyZWJhc2VkYXRhYmFzZS5hcHA=");
-var OSM = atob("aHR0cHM6Ly93d3cub3BlbnN0cmVldG1hcC5vcmcvZXhwb3J0L2VtYmVkLmh0bWw/YmJveD0=");
-var last = "", wid = null;
+var L_CSS = atob("aHR0cHM6Ly91bnBrZy5jb20vbGVhZmxldEAxLjkuNC9kaXN0L2xlYWZsZXQuY3Nz");
+var L_JS = atob("aHR0cHM6Ly91bnBrZy5jb20vbGVhZmxldEAxLjkuNC9kaXN0L2xlYWZsZXQuanM=");
+var G_ROAD = atob("aHR0cHM6Ly9tdDEuZ29vZ2xlLmNvbS92dC9seWVycy9tJng9e3h9Jnk9e3l9Jno9e3p9");
+var G_HYB = atob("aHR0cHM6Ly9tdDEuZ29vZ2xlLmNvbS92dC9seWVycy95Jng9e3h9Jnk9e3l9Jno9e3p9");
+var CART = atob("aHR0cHM6Ly9hLmJhc2VtYXBzLmNhcnRvY2RuLmNvbS9yYXN0ZXJ0aWxlcy92b3lhZ2VyL3t6fS97eH0ve3l9LnBuZw==");
 
-function unlock(role) {
-  if (unlocked[role]) {
-    document.getElementById('staffBar').classList.add('show');
-    openTab(role);
-    return;
-  }
-  var pin = prompt(role === 'd' ? "Enter 4-digit Driver PIN:" : "Enter 4-digit Owner PIN:");
-  if ((role === 'd' && pin === DRIVER_PIN) || (role === 'o' && pin === OWNER_PIN)) {
-    unlocked[role] = true;
-    document.getElementById('staffBar').classList.add('show');
-    openTab(role);
-  } else if (pin !== null) {
-    alert("Wrong PIN. Access denied.");
-  }
+var map = null, marker = null, curPos = new Array(22.6300, 75.8000), wid = null;
+
+var cssEl = document.createElement("link"); cssEl.rel = "stylesheet"; cssEl.href = L_CSS; document.head.appendChild(cssEl);
+var jsEl = document.createElement("script"); jsEl.src = L_JS; jsEl.onload = initMap; document.head.appendChild(jsEl);
+
+function initMap() {
+  map = L.map('map').setView(curPos, 14);
+  var gRoad = L.tileLayer(G_ROAD, { maxZoom: 20, attribution: 'Google' });
+  var gSat = L.tileLayer(G_HYB, { maxZoom: 20, attribution: 'Google' });
+  var light = L.tileLayer(CART, { maxZoom: 19, attribution: 'Carto' });
+  gRoad.addTo(map);
+  L.control.layers({ "Google Roads": gRoad, "Satellite View": gSat, "Clean Light": light }).addTo(map);
+  var busIcon = L.divIcon({ className: 'bus-pin', html: '🚌', iconSize: new Array(34, 34), iconAnchor: new Array(17, 17) });
+  marker = L.marker(curPos, { icon: busIcon }).addTo(map).bindPopup("<b>Nimar Express</b><br>Live Bus");
+  getLoc();
+}
+
+function unlock(r) {
+  if (unlocked[r]) { document.getElementById('staffBar').classList.add('show'); openTab(r); return; }
+  var pin = prompt(r === 'd' ? "Enter 4-digit Driver PIN:" : "Enter 4-digit Owner PIN:");
+  if ((r === 'd' && pin === DRIVER_PIN) || (r === 'o' && pin === OWNER_PIN)) {
+    unlocked[r] = true; document.getElementById('staffBar').classList.add('show'); openTab(r);
+  } else if (pin !== null) alert("Wrong PIN.");
 }
 
 function openTab(x) {
@@ -118,47 +135,38 @@ function openTab(x) {
   document.querySelectorAll('.tab,.sec').forEach(function(e){ e.classList.remove('active'); });
   document.getElementById('t-'+x).classList.add('active');
   document.getElementById(x).classList.add('active');
+  if (x === 'p' && map) setTimeout(function(){ map.invalidateSize(); }, 200);
   if (x === 'o') loadO();
 }
-
-function setMap(lat, lng) {
-  var k = lat.toFixed(4) + "," + lng.toFixed(4);
-  if (k === last) return;
-  last = k;
-  var d = 0.015, b = (lng-d)+"%2C"+(lat-d)+"%2C"+(lng+d)+"%2C"+(lat+d);
-  document.getElementById('map').src = OSM + b + "&layer=mapnik&marker=" + lat + "%2C" + lng;
-}
-setMap(22.6300, 75.8000);
 
 function getLoc() {
   fetch(DB + "/bus_location.json").then(function(r){return r.json();}).then(function(d){
     if (d && d.lat && d.lng) {
-      setMap(d.lat, d.lng);
+      curPos = new Array(d.lat, d.lng);
+      if (marker && map) { marker.setLatLng(curPos); map.panTo(curPos); }
       document.getElementById('status').innerText = d.status || "Live";
       document.getElementById('upd').innerText = "Last updated: " + new Date(d.timestamp).toLocaleTimeString();
     }
   });
 }
-setInterval(getLoc, 5000); getLoc();
+setInterval(getLoc, 5000);
 
 function startGPS() {
   if (!navigator.geolocation) return alert("GPS not supported");
-  document.getElementById('bStart').style.display = 'none';
-  document.getElementById('bStop').style.display = 'block';
+  document.getElementById('bStart').style.display = 'none'; document.getElementById('bStop').style.display = 'block';
   document.getElementById('dLog').innerText = "Getting GPS...";
   var st = document.getElementById('trip').value;
   wid = navigator.geolocation.watchPosition(function(p) {
     var lat = p.coords.latitude, lng = p.coords.longitude;
     document.getElementById('dLog').innerText = "Live GPS: " + lat.toFixed(5) + ", " + lng.toFixed(5);
     fetch(DB + "/bus_location.json", {method:"PUT", body:JSON.stringify({lat:lat, lng:lng, status:st, timestamp:Date.now()})}).then(getLoc);
-  }, function(){ alert("Turn ON Location & allow Chrome permission."); }, {enableHighAccuracy:true});
+  }, function(){ alert("Turn ON Location & allow Chrome."); }, {enableHighAccuracy:true});
 }
 
 function stopGPS() {
   if (wid !== null) navigator.geolocation.clearWatch(wid);
   fetch(DB + "/bus_location/status.json", {method:"PUT", body:JSON.stringify("Off Duty")}).then(getLoc);
-  document.getElementById('bStart').style.display = 'block';
-  document.getElementById('bStop').style.display = 'none';
+  document.getElementById('bStart').style.display = 'block'; document.getElementById('bStop').style.display = 'none';
   document.getElementById('dLog').innerText = "GPS stopped.";
 }
 
@@ -180,13 +188,3 @@ function loadO() {
   fetch(DB + "/bookings.json").then(function(r){return r.json();}).then(function(d){
     box.textContent = "";
     if (!d) { box.textContent = "No bookings yet."; return; }
-    Object.values(d).reverse().forEach(function(b){
-      var p = document.createElement("p"); p.className = "row";
-      p.textContent = b.id + " - " + b.n + " (" + b.ph + ")\n📅 " + b.dt + " | 🕒 " + b.sh + "\n📍 " + b.st + " | 💺 " + b.se + " (₹" + b.amt + ")";
-      box.appendChild(p);
-    });
-  });
-}
-</script>
-</body>
-</html>
