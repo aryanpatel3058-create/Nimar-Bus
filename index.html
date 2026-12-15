@@ -1,210 +1,161 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nimar – Indore Live Bus & Ticket</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #222; }
-    header { background: #1a73e8; color: white; padding: 14px; text-align: center; font-weight: bold; font-size: 18px; }
-    .tabs { display: flex; background: #fff; border-bottom: 1px solid #ddd; }
-    .tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-weight: 600; border-bottom: 3px solid transparent; }
-    .tab.active { border-bottom-color: #1a73e8; color: #1a73e8; }
-    .section { display: none; padding: 15px; max-width: 600px; margin: auto; }
-    .section.active { display: block; }
-    #map { height: 280px; width: 100%; border-radius: 10px; margin-bottom: 12px; border: 1px solid #ccc; z-index: 1; }
-    .card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); margin-bottom: 15px; }
-    input, select, button { width: 100%; padding: 10px; margin-top: 8px; margin-bottom: 12px; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; font-size: 15px; }
-    button { background: #1a73e8; color: white; border: none; font-weight: bold; cursor: pointer; }
-    button.stop { background: #d93025; }
-    .status-badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 13px; font-weight: bold; background: #e8f0fe; color: #1a73e8; }
-    .ticket-row { border-bottom: 1px solid #eee; padding: 8px 0; font-size: 14px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nimar – Indore Live Bus</title>
+<style>
+body{font-family:sans-serif;margin:0;background:#f4f6f8;color:#222}
+header{background:#1a73e8;color:#fff;padding:14px;text-align:center;font-weight:bold;font-size:18px}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #ddd}
+.tab{flex:1;padding:12px;text-align:center;cursor:pointer;font-weight:bold;border-bottom:3px solid transparent}
+.tab.active{border-bottom-color:#1a73e8;color:#1a73e8}
+.sec{display:none;padding:15px;max-width:600px;margin:auto}
+.sec.active{display:block}
+.card{background:#fff;padding:15px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,.08);margin-bottom:15px}
+iframe{width:100%;height:250px;border:1px solid #ccc;border-radius:10px;margin:8px 0}
+input,select,button{width:100%;padding:10px;margin:6px 0 12px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;font-size:15px}
+button{background:#1a73e8;color:#fff;border:none;font-weight:bold;cursor:pointer}
+button.stop{background:#d93025}
+.badge{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:bold;background:#e8f0fe;color:#1a73e8}
+.row{border-bottom:1px solid #eee;padding:8px 0;font-size:14px;white-space:pre-line}
+#receipt{display:none;background:#e6f4ea;padding:12px;border-radius:8px;color:#137333;margin-top:10px;white-space:pre-line;font-weight:bold}
+</style>
 </head>
 <body>
-
 <header>🚌 Nimar Village ↔ Indore Express</header>
-
 <div class="tabs">
-  <div class="tab active" id="tab-passenger" onclick="switchTab('passenger')">Passenger</div>
-  <div class="tab" id="tab-driver" onclick="switchTab('driver')">Driver GPS</div>
-  <div class="tab" id="tab-owner" onclick="switchTab('owner')">Owner List</div>
+  <div class="tab active" id="t-p" onclick="tab('p')">Passenger</div>
+  <div class="tab" id="t-d" onclick="tab('d')">Driver GPS</div>
+  <div class="tab" id="t-o" onclick="tab('o')">Owner List</div>
 </div>
 
-<!-- 1. PASSENGER VIEW -->
-<div id="passenger" class="section active">
+<div id="p" class="sec active">
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center">
       <strong>Live Bus Location</strong>
-      <span id="busStatus" class="status-badge">Waiting for GPS...</span>
+      <span id="status" class="badge">Waiting for GPS...</span>
     </div>
-    <div id="map"></div>
-    <small id="lastUpdated" style="color:#666;">Last updated: --</small>
+    <iframe id="map" src="about:blank"></iframe>
+    <small id="upd" style="color:#666">Last updated: --</small>
   </div>
-
   <div class="card">
     <strong>Book Your Seat</strong>
-    <input type="text" id="pName" placeholder="Passenger Full Name" />
-    <input type="tel" id="pPhone" placeholder="Mobile Number (10 digits)" />
-    <input type="date" id="pDate" />
-    <select id="pShift">
+    <input id="n" placeholder="Passenger Full Name">
+    <input id="ph" type="tel" placeholder="Mobile Number (10 digits)">
+    <input id="dt" type="date">
+    <select id="sh">
       <option value="9:00 AM (Village → Indore)">9:00 AM (Village → Indore)</option>
       <option value="7:00 PM (Indore → Village)">7:00 PM (Indore → Village)</option>
     </select>
-    <input type="text" id="pStop" placeholder="Boarding Village / Indore Stop (e.g., Rau / Bhawarkuan)" />
-    <input type="number" id="pSeats" min="1" max="10" value="1" placeholder="Number of Seats" />
-    <button onclick="bookTicket()">Confirm & Pay via UPI</button>
-    <div id="ticketReceipt" style="display:none; background:#e6f4ea; padding:12px; border-radius:8px; color:#137333; margin-top:10px;"></div>
+    <input id="st" placeholder="Boarding Village / Indore Stop (e.g., Rau / Bhawarkuan)">
+    <input id="se" type="number" min="1" max="10" value="1">
+    <button onclick="book()">Confirm & Pay via UPI</button>
+    <div id="receipt"></div>
   </div>
 </div>
 
-<!-- 2. DRIVER VIEW -->
-<div id="driver" class="section">
+<div id="d" class="sec">
   <div class="card">
     <strong>Driver Control Panel</strong>
-    <p style="font-size:14px; color:#555;">Keep this screen open on the dashboard during the trip to broadcast live location to villagers.</p>
-    <select id="driverTripSelect">
+    <select id="trip">
       <option value="Running: 9:00 AM Village → Indore">9:00 AM Trip (Village → Indore)</option>
       <option value="Running: 7:00 PM Indore → Village">7:00 PM Trip (Indore → Village)</option>
       <option value="Delayed / Traffic at Ghat">Delayed (Traffic / Ghat)</option>
     </select>
-    <button id="startGpsBtn" onclick="startTracking()">▶ Start Live GPS Broadcast</button>
-    <button id="stopGpsBtn" class="stop" onclick="stopTracking()" style="display:none;">⏹ End Trip / Stop GPS</button>
-    <p id="driverLog" style="font-size:13px; color:#333;"></p>
+    <button id="bStart" onclick="startGPS()">▶ Start Live GPS Broadcast</button>
+    <button id="bStop" class="stop" onclick="stopGPS()" style="display:none">⏹ End Trip / Stop GPS</button>
+    <p id="dLog" style="font-size:13px;color:#137333;font-weight:bold"></p>
   </div>
 </div>
 
-<!-- 3. OWNER VIEW -->
-<div id="owner" class="section">
+<div id="o" class="sec">
   <div class="card">
-    <strong>Today's Passenger Bookings</strong>
-    <div id="bookingList">Loading bookings...</div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>Passenger Bookings</strong>
+      <button onclick="loadO()" style="width:auto;padding:6px 12px;margin:0">↻ Refresh</button>
+    </div>
+    <div id="oList" style="margin-top:10px">Loading...</div>
   </div>
 </div>
 
 <script>
-  let mapInstance = null;
+var DB = "https://firebasedatabase.app";
+var last = "", wid = null;
 
-  // Tab switching works independently even before map/database load
-  function switchTab(tabName) {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    document.getElementById('tab-' + tabName).classList.add('active');
-    document.getElementById(tabName).classList.add('active');
-    if (tabName === 'passenger' && mapInstance) {
-      setTimeout(() => mapInstance.invalidateSize(), 200);
+function tab(x) {
+  document.querySelectorAll('.tab,.sec').forEach(function(e){ e.classList.remove('active'); });
+  document.getElementById('t-'+x).classList.add('active');
+  document.getElementById(x).classList.add('active');
+  if (x === 'o') loadO();
+}
+
+function setMap(lat, lng) {
+  var k = lat.toFixed(4) + "," + lng.toFixed(4);
+  if (k === last) return;
+  last = k;
+  var d = 0.015, b = (lng-d)+"%2C"+(lat-d)+"%2C"+(lng+d)+"%2C"+(lat+d);
+  document.getElementById('map').src = "https://openstreetmap.org"+b+"&layer=mapnik&marker="+lat+"%2C"+lng;
+}
+setMap(22.6300, 75.8000);
+
+function getLoc() {
+  fetch(DB + "/bus_location.json").then(function(r){return r.json();}).then(function(d){
+    if (d && d.lat && d.lng) {
+      setMap(d.lat, d.lng);
+      document.getElementById('status').innerText = d.status || "Live";
+      document.getElementById('upd').innerText = "Last updated: " + new Date(d.timestamp).toLocaleTimeString();
     }
-  }
+  });
+}
+setInterval(getLoc, 5000); getLoc();
 
-  // Safely load Leaflet CSS & JS
-  const leafletCss = document.createElement('link');
-  leafletCss.rel = 'stylesheet';
-  leafletCss.href = 'https://' + 'https://unpkg.com';
-  document.head.appendChild(leafletCss);
+function startGPS() {
+  if (!navigator.geolocation) return alert("GPS not supported");
+  document.getElementById('bStart').style.display = 'none';
+  document.getElementById('bStop').style.display = 'block';
+  document.getElementById('dLog').innerText = "Getting GPS...";
+  var st = document.getElementById('trip').value;
+  wid = navigator.geolocation.watchPosition(function(p) {
+    var lat = p.coords.latitude, lng = p.coords.longitude;
+    document.getElementById('dLog').innerText = "Live GPS: " + lat.toFixed(5) + ", " + lng.toFixed(5);
+    fetch(DB + "/bus_location.json", {method:"PUT", body:JSON.stringify({lat:lat, lng:lng, status:st, timestamp:Date.now()})}).then(getLoc);
+  }, function(){ alert("Turn ON Location & allow Chrome permission."); }, {enableHighAccuracy:true});
+}
 
-  const leafletJs = document.createElement('script');
-  leafletJs.src = 'https://' + 'https://unpkg.com';
-  leafletJs.onload = startApp;
-  document.head.appendChild(leafletJs);
+function stopGPS() {
+  if (wid !== null) navigator.geolocation.clearWatch(wid);
+  fetch(DB + "/bus_location/status.json", {method:"PUT", body:JSON.stringify("Off Duty")}).then(getLoc);
+  document.getElementById('bStart').style.display = 'block';
+  document.getElementById('bStop').style.display = 'none';
+  document.getElementById('dLog').innerText = "GPS stopped.";
+}
 
-  async function startApp() {
-    const fbBase = 'https://' + 'https://gstatic.com';
-    const { initializeApp } = await import(fbBase + 'firebase-app.js');
-    const { getDatabase, ref, set, push, onValue } = await import(fbBase + 'firebase-database.js');
+function book() {
+  var n = document.getElementById('n').value.trim(), ph = document.getElementById('ph').value.trim(),
+      dt = document.getElementById('dt').value, sh = document.getElementById('sh').value,
+      st = document.getElementById('st').value.trim(), se = parseInt(document.getElementById('se').value) || 1;
+  if (!n || !ph || !dt || !st) return alert("Fill all details");
+  var id = "TKT-" + Math.floor(1000 + Math.random()*9000), amt = se * 150;
+  fetch(DB + "/bookings.json", {method:"POST", body:JSON.stringify({id:id, n:n, ph:ph, dt:dt, sh:sh, st:st, se:se, amt:amt})}).then(function(){
+    var r = document.getElementById('receipt'); r.style.display = 'block';
+    r.textContent = "✅ Reserved! ID: " + id + "\n" + n + " (" + se + " seat) | " + sh + "\nAmount: ₹" + amt;
+    window.location.href = "upi://pay?pa=owner@upi&pn=NimarBus&am=" + amt + "&cu=INR&tn=" + id;
+  });
+}
 
-    const proj = 'nimar-indore-bus';
-    const firebaseConfig = {
-      apiKey: 'AIzaSyCRc2qLTVrfDYlBGP13rZ6GgHumFjxUw04',
-      authDomain: proj + '.firebaseapp.com',
-      databaseURL: 'https://' + proj + '-default-rtdb.asia-southeast1.firebasedatabase.app',
-      projectId: proj,
-      storageBucket: proj + '.firebasestorage.app',
-      messagingSenderId: '992113722096',
-      appId: '1:992113722096:web:f6a64db2c891a50b203035',
-      measurementId: 'G-G5T297PN1E'
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-
-    mapInstance = L.map('map').setView([22.63, 75.80], 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap'
-    }).addTo(mapInstance);
-    const busMarker = L.marker([22.63, 75.80]).addTo(mapInstance).bindPopup('Bus Location');
-
-    onValue(ref(db, 'bus_location'), (snapshot) => {
-      const data = snapshot.val();
-      if (data && data.lat && data.lng) {
-        busMarker.setLatLng([data.lat, data.lng]);
-        mapInstance.panTo([data.lat, data.lng]);
-        document.getElementById('busStatus').innerText = data.status || 'Live';
-        document.getElementById('lastUpdated').innerText = 'Last updated: ' + new Date(data.timestamp).toLocaleTimeString();
-      }
+function loadO() {
+  var box = document.getElementById('oList'); box.textContent = "Loading...";
+  fetch(DB + "/bookings.json").then(function(r){return r.json();}).then(function(d){
+    box.textContent = "";
+    if (!d) { box.textContent = "No bookings yet."; return; }
+    Object.values(d).reverse().forEach(function(b){
+      var p = document.createElement("p"); p.className = "row";
+      p.textContent = b.id + " - " + b.n + " (" + b.ph + ")\n📅 " + b.dt + " | 🕒 " + b.sh + "\n📍 " + b.st + " | 💺 " + b.se + " (₹" + b.amt + ")";
+      box.appendChild(p);
     });
-
-    let watchId = null;
-    window.startTracking = function() {
-      if (!navigator.geolocation) return alert('GPS not supported on this phone.');
-      document.getElementById('startGpsBtn').style.display = 'none';
-      document.getElementById('stopGpsBtn').style.display = 'block';
-      const statusText = document.getElementById('driverTripSelect').value;
-
-      watchId = navigator.geolocation.watchPosition((pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        set(ref(db, 'bus_location'), {
-          lat: lat,
-          lng: lng,
-          status: statusText,
-          timestamp: Date.now()
-        });
-        document.getElementById('driverLog').innerText = `Broadcasting: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      }, (err) => {
-        alert('Please enable Location/GPS permission in Chrome.');
-      }, { enableHighAccuracy: true, maximumAge: 5000 });
-    };
-
-    window.stopTracking = function() {
-      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-      set(ref(db, 'bus_location/status'), 'Off Duty (Parked)');
-      document.getElementById('startGpsBtn').style.display = 'block';
-      document.getElementById('stopGpsBtn').style.display = 'none';
-      document.getElementById('driverLog').innerText = 'GPS stopped.';
-    };
-
-    window.bookTicket = function() {
-      const name = document.getElementById('pName').value.trim();
-      const phone = document.getElementById('pPhone').value.trim();
-      const date = document.getElementById('pDate').value;
-      const shift = document.getElementById('pShift').value;
-      const stop = document.getElementById('pStop').value.trim();
-      const seats = parseInt(document.getElementById('pSeats').value) || 1;
-
-      if (!name || !phone || !date || !stop) return alert('Please fill all details.');
-
-      const ticketId = 'TKT-' + Math.floor(1000 + Math.random() * 9000);
-      const farePerSeat = 150;
-      const totalAmount = seats * farePerSeat;
-
-      push(ref(db, 'bookings'), {
-        ticketId, name, phone, date, shift, stop, seats, totalAmount, createdAt: Date.now()
-      });
-
-      const receipt = document.getElementById('ticketReceipt');
-      receipt.style.display = 'block';
-      receipt.innerHTML = `<strong>✅ Seat Reserved! ID: ${ticketId}</strong><br>${name} (${seats} seat) | ${shift}<br>Amount: ₹${totalAmount}`;
-
-      const upiUrl = `upi://pay?pa=owner@upi&pn=NimarBusService&am=${totalAmount}&cu=INR&tn=${ticketId}`;
-      window.location.href = upiUrl;
-    };
-
-    onValue(ref(db, 'bookings'), (snapshot) => {
-      const listDiv = document.getElementById('bookingList');
-      listDiv.innerHTML = '';
-      const data = snapshot.val();
-      if (!data) { listDiv.innerHTML = 'No bookings yet.'; return; }
-      Object.values(data).reverse().forEach(b => {
-        listDiv.innerHTML += `<div class="ticket-row">
-          <strong>${b.ticketId}</strong> - ${b.name} (${b.phone})<br>
-          📅 ${b.date} | 🕒 ${b.shift}<br>
+  });
+}
+</script>
+</body>
+</html>
